@@ -3,14 +3,14 @@ import mongoose, { Schema, type HydratedDocument } from "mongoose";
 import cors from "cors";
 import { z } from "zod";
 
-// 1. Zod schema = runtime validation + TS type
 const taskSchema = z.object({
   title: z.string().min(3, "Title must be at least 3 chars"),
   done: z.boolean().default(false),
 });
+// Keep the TypeScript input type aligned with runtime validation.
 type TaskInput = z.infer<typeof taskSchema>;
 
-// 2. Mongo level: typed interface + model
+// Mongoose timestamps provide createdAt, used to sort tasks newest first.
 interface ITask extends TaskInput {
   createdAt: Date;
 }
@@ -28,7 +28,6 @@ const TaskModel = mongoose.model<ITask>(
 const app = express();
 app.use(cors(), express.json());
 
-// 3. Typed routes
 app.post("/tasks", async (req: Request, res: Response) => {
   const parsed = taskSchema.safeParse(req.body);
   if (!parsed.success) {
