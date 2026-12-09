@@ -1,122 +1,77 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useEffect, useState } from "react";
 
-function App() {
-  const [count, setCount] = useState(0)
-
-  return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+// Shape of a task document returned by the server (MongoDB adds `_id`)
+interface Task {
+  _id: string;
+  title: string;
+  done: boolean;
 }
 
-export default App
+// Fetch all tasks from the API
+async function getTasks(): Promise<Task[]> {
+  const res = await fetch("http://localhost:5000/tasks");
+  return res.json();
+}
+
+// Create a new task; throws if the server rejects it (e.g. title too short)
+async function createTask(title: string): Promise<Task> {
+  const res = await fetch("http://localhost:5000/tasks", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ title }),
+  });
+  if (!res.ok) throw new Error("Validation failed");
+  return res.json();
+}
+
+export default function App() {
+  // List of tasks shown on the page
+  const [tasks, setTasks] = useState<Task[]>([]);
+  // Controlled value of the "new task" input
+  const [title, setTitle] = useState<string>("");
+  // Validation error message, or null when there is none
+  const [error, setError] = useState<string | null>(null);
+
+  // Load existing tasks once when the component first mounts
+  useEffect(() => {
+    getTasks().then(setTasks);
+  }, []);
+
+  // Keep the input value in sync with state
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setTitle(e.target.value);
+  };
+
+  // Submit the form: create the task, add it to the top of the list, reset the input
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault(); // stop the browser from reloading the page
+    try {
+      const newTask = await createTask(title);
+      setTasks((prev) => [newTask, ...prev]);
+      setTitle("");
+      setError(null);
+    } catch {
+      setError("Title must be at least 3 characters");
+    }
+  };
+
+  return (
+    <div>
+      {/* Form to add a new task */}
+      <form onSubmit={handleSubmit}>
+        <input value={title} onChange={handleChange} />
+        <button>Add</button>
+      </form>
+
+      {/* Show the error only when there is one */}
+      {error && <p style={{ color: "red" }}>{error}</p>}
+
+      {/* Render the task list */}
+      <ul>
+        {tasks.map((t) => (
+          <li key={t._id}>{t.title}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
